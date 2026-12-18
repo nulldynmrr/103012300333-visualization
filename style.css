@@ -168,7 +168,7 @@ body {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px;
-  padding: 10px 24px;
+  padding: 9px 24px;
   border-bottom: 1px solid var(--border);
   background: var(--surface-subtle);
   font-size: 12px;
@@ -180,6 +180,34 @@ body {
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
+}
+
+.period-switch {
+  display: inline-flex;
+  background: #eaecef;
+  padding: 2px;
+  border-radius: 7px;
+  gap: 2px;
+}
+
+.period-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 4px 10px;
+  border-radius: 5px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.period-btn.active {
+  background: #ffffff;
+  color: var(--text-main);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
 .meta-item {
@@ -430,16 +458,16 @@ body {
   transition: width 0.3s ease;
 }
 
-.seg-rain {
+.seg-dry {
+  background: var(--amber);
+}
+
+.seg-light {
   background: var(--green-bright);
 }
 
-.seg-cloud {
-  background: var(--lime);
-}
-
-.seg-clear {
-  background: #e5e7eb;
+.seg-heavy {
+  background: var(--red);
 }
 
 /* Filter Tabs & Search */
@@ -456,13 +484,14 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  flex-wrap: wrap;
 }
 
 .filter-tab {
   appearance: none;
   border: none;
   background: transparent;
-  padding: 5px 10px;
+  padding: 5px 9px;
   border-radius: 6px;
   font-family: inherit;
   font-size: 12px;
@@ -499,7 +528,7 @@ body {
   font-family: inherit;
   font-size: 12px;
   color: var(--text-main);
-  width: 155px;
+  width: 145px;
 }
 
 /* Data Table */
@@ -544,14 +573,23 @@ body {
 .cond-cell {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
 }
 
-.cond-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+.cond-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+}
+
+.cond-icon svg {
+  width: 14px;
+  height: 14px;
+  display: block;
 }
 
 .empty-row {

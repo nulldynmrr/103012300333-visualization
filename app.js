@@ -1,5 +1,5 @@
 // MeteoID — Dashboard Cuaca Real-Time Indonesia
-// Data live gratis tanpa API key dari Open-Meteo API (https://open-meteo.com/)
+// Data historis live gratis tanpa API key dari Open-Meteo API (https://open-meteo.com/)
 
 const KOTA = {
   bandung: { nama: 'Bandung', lat: -6.9175, lon: 107.6191 },
@@ -10,6 +10,7 @@ const KOTA = {
 };
 
 let activeCityKey = 'bandung';
+let activeDays = 7;
 let activeFilter = 'all';
 let dailyRecords = [];
 
@@ -19,6 +20,7 @@ let pieChartInstance = null;
 
 // Elemen DOM
 const cityTabs = document.querySelectorAll('.city-tab');
+const periodBtns = document.querySelectorAll('.period-btn');
 const filterTabs = document.querySelectorAll('.filter-tab');
 const refreshBtn = document.getElementById('refreshBtn');
 const searchInput = document.getElementById('searchInput');
@@ -26,7 +28,9 @@ const periodText = document.getElementById('periodText');
 const statusText = document.getElementById('statusText');
 const apiJsonLink = document.getElementById('apiJsonLink');
 const overviewTitle = document.getElementById('overviewTitle');
+const overviewTag = document.getElementById('overviewTag');
 const insightTitle = document.getElementById('insightTitle');
+const insightSubtitle = document.getElementById('insightSubtitle');
 const coordText = document.getElementById('coordText');
 const tableBody = document.getElementById('weatherTableBody');
 const tableCountBadge = document.getElementById('tableCountBadge');
@@ -49,24 +53,35 @@ function formatDesimal(num) {
   return Number(num).toFixed(1).replace('.', ',');
 }
 
-// Pemetaan kode cuaca standar WMO dari Open-Meteo
-function infoCuacaWMO(code) {
-  if (code <= 1) {
-    return { label: 'Cerah', group: 'clear', color: '#F59E0B' };
+// Ikon SVG cuaca minimalis untuk tabel harian
+const IKON_CUACA = {
+  sun: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`,
+  cloud: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>`,
+  drizzle: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M8 19v1M12 19v1M16 19v1"/></svg>`,
+  rain: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M8 16v4M12 18v4M16 16v4"/></svg>`,
+  heavyRain: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M9 15l-1.5 5M13 15l-1.5 5M17 15l-1.5 5"/></svg>`,
+  storm: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.326A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 .5 8.973"/><path d="m13 12-3 5h4l-3 5"/></svg>`
+};
+
+// Klasifikasi intensitas hujan harian mengacu pada standar BMKG (mm/hari)
+// Mengatasi bias weather_code Open-Meteo yang mengambil 1 jam terburuk dalam sehari.
+function klasifikasiCuacaBMKG(rainMm, wmoCode) {
+  if (rainMm < 0.5) {
+    if (wmoCode <= 1) {
+      return { label: 'Cerah', group: 'dry', color: '#F59E0B', iconBg: '#FEF3C7', iconColor: '#D97706', icon: IKON_CUACA.sun };
+    }
+    return { label: 'Berawan', group: 'dry', color: '#A3E635', iconBg: '#F1F5F9', iconColor: '#475569', icon: IKON_CUACA.cloud };
   }
-  if (code <= 3) {
-    return { label: 'Berawan', group: 'cloud', color: '#A3E635' };
+  if (rainMm < 5) {
+    return { label: 'Gerimis / Hujan Sangat Ringan', group: 'light', color: '#38BDF8', iconBg: '#E0F2FE', iconColor: '#0284C7', icon: IKON_CUACA.drizzle };
   }
-  if (code === 45 || code === 48) {
-    return { label: 'Berkabut', group: 'cloud', color: '#9CA3AF' };
+  if (rainMm < 20) {
+    return { label: 'Hujan Ringan', group: 'light', color: '#22C55E', iconBg: '#DCFCE7', iconColor: '#16A34A', icon: IKON_CUACA.rain };
   }
-  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) {
-    return { label: 'Hujan / Gerimis', group: 'rain', color: '#22C55E' };
+  if (rainMm < 50) {
+    return { label: 'Hujan Sedang', group: 'heavy', color: '#F97316', iconBg: '#FFEDD5', iconColor: '#EA580C', icon: IKON_CUACA.heavyRain };
   }
-  if (code >= 95) {
-    return { label: 'Badai Petir', group: 'rain', color: '#EF4444' };
-  }
-  return { label: 'Berawan', group: 'cloud', color: '#64748B' };
+  return { label: 'Hujan Lebat', group: 'heavy', color: '#EF4444', iconBg: '#FEE2E2', iconColor: '#DC2626', icon: IKON_CUACA.storm };
 }
 
 function renderMiniBars(containerId, values) {
@@ -91,9 +106,10 @@ function renderKPI(kotaNama, daily) {
   const avgTemp =
     maxArr.reduce((acc, v, i) => acc + (v + minArr[i]) / 2, 0) / maxArr.length;
   const totalRain = rainArr.reduce((acc, v) => acc + v, 0);
-  const rainDays = rainArr.filter((v) => v > 0).length;
+  const rainDays = rainArr.filter((v) => v >= 0.5).length;
 
   overviewTitle.textContent = `Ringkasan Cuaca — ${kotaNama}`;
+  overviewTag.textContent = `${daily.time.length} Hari`;
   document.getElementById('kpiMaxTemp').textContent = `${formatDesimal(maxTemp)} °C`;
   document.getElementById('kpiMaxDate').textContent = formatTanggalPendek(daily.time[maxIdx]);
   document.getElementById('kpiAvgTemp').textContent = `${formatDesimal(avgTemp)} °C`;
@@ -107,27 +123,31 @@ function renderKPI(kotaNama, daily) {
 
 function renderSummaryBar(records) {
   const total = records.length || 1;
-  const rainCount = records.filter((r) => r.group === 'rain').length;
-  const cloudCount = records.filter((r) => r.group === 'cloud').length;
-  const clearCount = records.filter((r) => r.group === 'clear').length;
+  const dryCount = records.filter((r) => r.group === 'dry').length;
+  const lightCount = records.filter((r) => r.group === 'light').length;
+  const heavyCount = records.filter((r) => r.group === 'heavy').length;
 
-  const rainPct = Math.round((rainCount / total) * 100);
-  const cloudPct = Math.round((cloudCount / total) * 100);
-  const clearPct = Math.max(0, 100 - rainPct - cloudPct);
+  const dryPct = Math.round((dryCount / total) * 100);
+  const lightPct = Math.round((lightCount / total) * 100);
+  const heavyPct = Math.max(0, 100 - dryPct - lightPct);
 
-  document.getElementById('sumRainVal').textContent = `${rainCount} hari`;
-  document.getElementById('sumRainPct').textContent = `${rainPct}%`;
-  document.getElementById('sumCloudVal').textContent = `${cloudCount} hari`;
-  document.getElementById('sumCloudPct').textContent = `${cloudPct}%`;
-  document.getElementById('sumClearVal').textContent = `${clearCount} hari`;
-  document.getElementById('sumClearPct').textContent = `${clearPct}%`;
+  document.getElementById('sumDryVal').textContent = `${dryCount} hari`;
+  document.getElementById('sumDryPct').textContent = `${dryPct}%`;
+  document.getElementById('sumLightVal').textContent = `${lightCount} hari`;
+  document.getElementById('sumLightPct').textContent = `${lightPct}%`;
+  document.getElementById('sumHeavyVal').textContent = `${heavyCount} hari`;
+  document.getElementById('sumHeavyPct').textContent = `${heavyPct}%`;
 
-  document.getElementById('segRain').style.width = `${rainPct}%`;
-  document.getElementById('segCloud').style.width = `${cloudPct}%`;
-  document.getElementById('segClear').style.width = `${clearPct}%`;
+  document.getElementById('segDry').style.width = `${dryPct}%`;
+  document.getElementById('segLight').style.width = `${lightPct}%`;
+  document.getElementById('segHeavy').style.width = `${heavyPct}%`;
 }
 
+// Parser & Analyzer Pola Cuaca (membandingkan paruh awal vs paruh akhir periode)
 function renderInsights(kotaNama, daily, records) {
+  const n = daily.time.length;
+  const half = Math.max(1, Math.floor(n / 2));
+
   const maxArr = daily.temperature_2m_max;
   const minArr = daily.temperature_2m_min;
   const rainArr = daily.precipitation_sum;
@@ -135,51 +155,65 @@ function renderInsights(kotaNama, daily, records) {
   const maxTemp = Math.max(...maxArr);
   const minTemp = Math.min(...minArr);
   const maxTempDate = formatTanggalPendek(daily.time[maxArr.indexOf(maxTemp)]);
-  const avgRange =
-    maxArr.reduce((acc, v, i) => acc + (v - minArr[i]), 0) / maxArr.length;
+
+  const avgAwalTemp =
+    maxArr.slice(0, half).reduce((a, b) => a + b, 0) / half;
+  const avgAkhirTemp =
+    maxArr.slice(n - half).reduce((a, b) => a + b, 0) / half;
+  const diffTemp = avgAkhirTemp - avgAwalTemp;
+  let trenSuhu = 'stabil';
+  if (diffTemp >= 0.6) trenSuhu = `cenderung menghangat (+${formatDesimal(diffTemp)} °C)`;
+  else if (diffTemp <= -0.6) trenSuhu = `cenderung mendingin (${formatDesimal(diffTemp)} °C)`;
 
   const totalRain = rainArr.reduce((acc, v) => acc + v, 0);
-  const rainDays = rainArr.filter((v) => v > 0).length;
-  const heavyDays = rainArr.filter((v) => v >= 10).length;
+  const rainDays = rainArr.filter((v) => v >= 0.5).length;
+  const heavyDays = rainArr.filter((v) => v >= 20).length;
   const peakRain = Math.max(...rainArr);
   const peakRainDate = formatTanggalPendek(daily.time[rainArr.indexOf(peakRain)]);
 
+  const rainAwal = rainArr.slice(0, half).reduce((a, b) => a + b, 0);
+  const rainAkhir = rainArr.slice(n - half).reduce((a, b) => a + b, 0);
+  let trenHujan = 'relatif merata';
+  if (rainAkhir > rainAwal * 1.25) trenHujan = 'meningkat pada paruh akhir periode';
+  else if (rainAwal > rainAkhir * 1.25) trenHujan = 'menurun pada paruh akhir periode';
+
   // Hitung kategori dominan
   const groupCounts = {
-    rain: records.filter((r) => r.group === 'rain').length,
-    cloud: records.filter((r) => r.group === 'cloud').length,
-    clear: records.filter((r) => r.group === 'clear').length
+    dry: records.filter((r) => r.group === 'dry').length,
+    light: records.filter((r) => r.group === 'light').length,
+    heavy: records.filter((r) => r.group === 'heavy').length
   };
-  const dominantGroup = Object.entries(groupCounts).sort((a, b) => b[1] - a[1])[0];
-  const domPct = Math.round((dominantGroup[1] / records.length) * 100);
+  const dominant = Object.entries(groupCounts).sort((a, b) => b[1] - a[1])[0];
+  const domPct = Math.round((dominant[1] / records.length) * 100);
 
-  let domLabel = 'berawan';
-  let rekomendasi = 'Cuaca relatif nyaman untuk aktivitas luar ruangan, namun tetap pantau perubahan langit.';
-  if (dominantGroup[0] === 'rain') {
-    domLabel = 'hujan atau gerimis';
-    rekomendasi = 'Disarankan menyiapkan payung atau jas hujan saat beraktivitas di luar ruangan.';
-  } else if (dominantGroup[0] === 'clear') {
-    domLabel = 'cerah';
-    rekomendasi = 'Cuaca mendukung aktivitas luar ruangan; gunakan pelindung matahari pada siang hari.';
+  let domLabel = 'hujan ringan';
+  let rekomendasi = 'Siapkan payung lipat karena hujan lokal berintensitas ringan masih sering muncul.';
+  if (dominant[0] === 'heavy') {
+    domLabel = 'hujan sedang hingga lebat';
+    rekomendasi = 'Waspadai genangan air dan jarak pandang saat berkendara, terutama pada sore hari.';
+  } else if (dominant[0] === 'dry') {
+    domLabel = 'cerah hingga berawan';
+    rekomendasi = 'Kondisi relatif kering dan mendukung aktivitas luar ruangan sepanjang hari.';
   }
 
-  insightTitle.textContent = `Insight Cuaca — ${kotaNama}`;
+  insightTitle.textContent = `Analisis Pola Cuaca — ${kotaNama}`;
+  insightSubtitle.textContent = `Dihitung otomatis dari data ${n} hari terakhir`;
 
   document.getElementById('insightTemp').textContent =
-    `Suhu harian di ${kotaNama} berada pada rentang ${formatDesimal(minTemp)} °C hingga ${formatDesimal(maxTemp)} °C ` +
-    `dengan rata-rata selisih suhu siang-malam sebesar ${formatDesimal(avgRange)} °C. Puncak suhu tertinggi tercatat pada ${maxTempDate}.`;
+    `Suhu harian di ${kotaNama} berada di rentang ${formatDesimal(minTemp)} °C – ${formatDesimal(maxTemp)} °C ` +
+    `(puncak pada ${maxTempDate}). Dibandingkan paruh awal periode, suhu siang hari ${trenSuhu}.`;
 
   if (rainDays === 0) {
     document.getElementById('insightRain').textContent =
-      `Tidak ada curah hujan yang tercatat di ${kotaNama} selama periode 14 hari ini (0,0 mm), menunjukkan pola cuaca yang kering.`;
+      `Tidak tercatat curah hujan (< 0,5 mm) di ${kotaNama} dalam ${n} hari terakhir.`;
   } else {
     document.getElementById('insightRain').textContent =
-      `Tercatat ${rainDays} dari ${rainArr.length} hari mengalami hujan dengan total akumulasi ${formatDesimal(totalRain)} mm ` +
-      `(${heavyDays} hari bercurah hujan ≥ 10 mm). Curah hujan tertinggi terjadi pada ${peakRainDate} sebesar ${formatDesimal(peakRain)} mm.`;
+      `Hujan turun pada ${rainDays} dari ${n} hari dengan total ${formatDesimal(totalRain)} mm (${heavyDays} hari kategori sedang/lebat ≥ 20 mm). ` +
+      `Puncak hujan terjadi pada ${peakRainDate} (${formatDesimal(peakRain)} mm), dengan pola ${trenHujan}.`;
   }
 
   document.getElementById('insightSummary').textContent =
-    `Kondisi cuaca selama 14 hari terakhir didominasi cuaca ${domLabel} (${domPct}% dari total hari). ${rekomendasi}`;
+    `Pola ${n} hari terakhir didominasi ${domLabel} (${domPct}% hari). ${rekomendasi}`;
 }
 
 function renderTable() {
@@ -208,7 +242,7 @@ function renderTable() {
         <td>${row.tanggalLengkap}</td>
         <td>
           <span class="cond-cell">
-            <span class="cond-dot" style="background:${row.color}"></span>
+            <span class="cond-icon" style="background:${row.iconBg};color:${row.iconColor}" aria-hidden="true">${row.icon}</span>
             <span>${row.kondisi}</span>
           </span>
         </td>
@@ -226,6 +260,7 @@ function renderCharts(kotaNama, daily) {
   const minTemp = daily.temperature_2m_min;
   const avgTemp = maxTemp.map((v, i) => Number(((v + minTemp[i]) / 2).toFixed(1)));
   const rainData = daily.precipitation_sum;
+  const n = daily.time.length;
 
   if (lineChartInstance) lineChartInstance.destroy();
   if (barChartInstance) barChartInstance.destroy();
@@ -234,7 +269,7 @@ function renderCharts(kotaNama, daily) {
   const gridStyle = { color: '#F1F3F5', drawBorder: false };
   const tickFont = { family: 'Inter, sans-serif', size: 11, color: '#6B7280' };
 
-  // 1. LINE CHART — Tren Suhu Harian (Maksimum, Rata-rata, Minimum)
+  // 1. LINE CHART — Tren Suhu Harian
   lineChartInstance = new Chart(document.getElementById('lineChart'), {
     type: 'line',
     data: {
@@ -245,7 +280,7 @@ function renderCharts(kotaNama, daily) {
           data: maxTemp,
           borderColor: '#16A34A',
           backgroundColor: 'rgba(22, 163, 74, 0.08)',
-          pointRadius: 2.5,
+          pointRadius: 3,
           pointHoverRadius: 5,
           borderWidth: 2,
           tension: 0.35,
@@ -255,7 +290,7 @@ function renderCharts(kotaNama, daily) {
           label: 'Rata-rata',
           data: avgTemp,
           borderColor: '#18181B',
-          pointRadius: 2,
+          pointRadius: 2.5,
           pointHoverRadius: 4,
           borderWidth: 1.75,
           tension: 0.35,
@@ -265,7 +300,7 @@ function renderCharts(kotaNama, daily) {
           label: 'Suhu Minimum',
           data: minTemp,
           borderColor: '#EF4444',
-          pointRadius: 2.5,
+          pointRadius: 3,
           pointHoverRadius: 5,
           borderWidth: 2,
           tension: 0.35,
@@ -280,7 +315,7 @@ function renderCharts(kotaNama, daily) {
       plugins: {
         title: {
           display: true,
-          text: `Tren Suhu Harian ${kotaNama} (14 Hari)`,
+          text: `Tren Suhu Harian ${kotaNama} (${n} Hari Terakhir)`,
           align: 'start',
           font: { family: 'Inter, sans-serif', size: 12.5, weight: '600' },
           color: '#374151',
@@ -327,9 +362,14 @@ function renderCharts(kotaNama, daily) {
         {
           label: 'Curah Hujan (mm)',
           data: rainData,
-          backgroundColor: rainData.map((v) => (v >= 10 ? '#EF4444' : '#22C55E')),
+          backgroundColor: rainData.map((v) => {
+            if (v >= 50) return '#EF4444';
+            if (v >= 20) return '#F97316';
+            if (v >= 5) return '#22C55E';
+            return '#38BDF8';
+          }),
           borderRadius: 4,
-          maxBarThickness: 16
+          maxBarThickness: 20
         }
       ]
     },
@@ -369,13 +409,12 @@ function renderCharts(kotaNama, daily) {
     }
   });
 
-  // 3. PIE CHART — Distribusi Kondisi Cuaca (WMO)
+  // 3. PIE CHART — Proporsi Intensitas Cuaca (Standar BMKG)
   const counts = {};
   const colorMap = {};
-  daily.weather_code.forEach((code) => {
-    const info = infoCuacaWMO(code);
-    counts[info.label] = (counts[info.label] || 0) + 1;
-    colorMap[info.label] = info.color;
+  dailyRecords.forEach((rec) => {
+    counts[rec.kondisi] = (counts[rec.kondisi] || 0) + 1;
+    colorMap[rec.kondisi] = rec.color;
   });
 
   const pieLabels = Object.keys(counts);
@@ -402,7 +441,7 @@ function renderCharts(kotaNama, daily) {
       plugins: {
         title: {
           display: true,
-          text: `Proporsi Kondisi Cuaca ${kotaNama}`,
+          text: `Proporsi Intensitas Cuaca ${kotaNama}`,
           align: 'start',
           font: { family: 'Inter, sans-serif', size: 12.5, weight: '600' },
           color: '#374151',
@@ -438,14 +477,15 @@ function renderCharts(kotaNama, daily) {
 
 async function muatDataCuaca() {
   const kota = KOTA[activeCityKey] || KOTA.bandung;
+  const pastDays = activeDays - 1;
   const url =
     `https://api.open-meteo.com/v1/forecast` +
     `?latitude=${kota.lat}&longitude=${kota.lon}` +
     `&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code` +
-    `&timezone=Asia%2FJakarta&past_days=13&forecast_days=1`;
+    `&timezone=Asia%2FJakarta&past_days=${pastDays}&forecast_days=1`;
 
   statusText.classList.remove('error');
-  statusText.textContent = `Mengambil data ${kota.nama} dari Open-Meteo...`;
+  statusText.textContent = `Mengambil data ${kota.nama} (${activeDays} hari)...`;
   refreshBtn.disabled = true;
 
   try {
@@ -455,16 +495,20 @@ async function muatDataCuaca() {
     const daily = data.daily;
 
     dailyRecords = daily.time.map((tgl, idx) => {
-      const info = infoCuacaWMO(daily.weather_code[idx]);
+      const rain = daily.precipitation_sum[idx];
+      const info = klasifikasiCuacaBMKG(rain, daily.weather_code[idx]);
       return {
         iso: tgl,
         tanggalLengkap: formatTanggalLengkap(tgl),
         kondisi: info.label,
         group: info.group,
         color: info.color,
+        iconBg: info.iconBg,
+        iconColor: info.iconColor,
+        icon: info.icon,
         minTemp: daily.temperature_2m_min[idx],
         maxTemp: daily.temperature_2m_max[idx],
-        rain: daily.precipitation_sum[idx]
+        rain
       };
     });
 
@@ -498,6 +542,15 @@ cityTabs.forEach((tab) => {
     cityTabs.forEach((t) => t.classList.remove('active'));
     tab.classList.add('active');
     activeCityKey = tab.dataset.city;
+    muatDataCuaca();
+  });
+});
+
+periodBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    periodBtns.forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeDays = Number(btn.dataset.days);
     muatDataCuaca();
   });
 });
