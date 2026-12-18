@@ -12,6 +12,7 @@ const KOTA = {
 let activeCityKey = 'bandung';
 let activeDays = 7;
 let activeFilter = 'all';
+let expandedDateIso = null;
 let dailyRecords = [];
 
 let lineChartInstance = null;
@@ -82,6 +83,23 @@ function klasifikasiCuacaBMKG(rainMm, wmoCode) {
     return { label: 'Hujan Sedang', group: 'heavy', color: '#F97316', iconBg: '#FFEDD5', iconColor: '#EA580C', icon: IKON_CUACA.heavyRain };
   }
   return { label: 'Hujan Lebat', group: 'heavy', color: '#EF4444', iconBg: '#FEE2E2', iconColor: '#DC2626', icon: IKON_CUACA.storm };
+}
+
+function klasifikasiPerJam(rainMm, wmoCode) {
+  if (rainMm < 0.1) {
+    if (wmoCode <= 1) return { label: 'Cerah', color: '#D97706', icon: IKON_CUACA.sun };
+    return { label: 'Berawan', color: '#64748B', icon: IKON_CUACA.cloud };
+  }
+  if (wmoCode >= 95 || rainMm >= 10) {
+    return { label: 'Badai / Lebat', color: '#DC2626', icon: IKON_CUACA.storm };
+  }
+  if (rainMm >= 5) {
+    return { label: 'Hujan Sedang', color: '#EA580C', icon: IKON_CUACA.heavyRain };
+  }
+  if (rainMm >= 1) {
+    return { label: 'Hujan Ringan', color: '#16A34A', icon: IKON_CUACA.rain };
+  }
+  return { label: 'Gerimis', color: '#0284C7', icon: IKON_CUACA.drizzle };
 }
 
 function renderMiniBars(containerId, values) {
@@ -205,7 +223,7 @@ function renderInsights(kotaNama, daily, records) {
 
   if (rainDays === 0) {
     document.getElementById('insightRain').textContent =
-      `Tidak tercatat curah hujan (< 0,5 mm) di ${kotaNama} dalam ${n} hari terakhir.`;
+      `Tidak tercatat curah hujan signifikan (< 0,5 mm) di ${kotaNama} dalam ${n} hari terakhir.`;
   } else {
     document.getElementById('insightRain').textContent =
       `Hujan turun pada ${rainDays} dari ${n} hari dengan total ${formatDesimal(totalRain)} mm (${heavyDays} hari kategori sedang/lebat ≥ 20 mm). ` +
@@ -235,22 +253,67 @@ function renderTable() {
     return;
   }
 
+  const chevronSvg = `<svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`;
+
   tableBody.innerHTML = filtered
-    .map(
-      (row) => `
-      <tr>
-        <td>${row.tanggalLengkap}</td>
+    .map((row) => {
+      const isOpen = expandedDateIso === row.iso;
+      const hourlyHtml = isOpen
+        ? `
+        <tr class="hourly-detail-row">
+          <td colspan="4">
+            <div class="hourly-box">
+              <div class="hourly-head">
+                <strong>Detail Per Jam — ${row.tanggalLengkap}</strong>
+                <span>Suhu • Kelembapan • Hujan</span>
+              </div>
+              <div class="hourly-grid">
+                ${row.hourly
+          .map(
+            (h) => `
+                  <div class="hour-item" title="${h.label}">
+                    <div class="hour-top">
+                      <span>${h.jam}</span>
+                      <span style="color:${h.color}" aria-hidden="true">${h.icon}</span>
+                    </div>
+                    <div class="hour-meta">
+                      <span>${formatDesimal(h.temp)}°C</span>
+                      <span>${h.humidity}%</span>
+                    </div>
+                    <div class="hour-meta">
+                      <span>${h.label}</span>
+                      <span>${formatDesimal(h.rain)} mm</span>
+                    </div>
+                  </div>
+                `
+          )
+          .join('')}
+              </div>
+            </div>
+          </td>
+        </tr>`
+        : '';
+
+      return `
+      <tr class="day-row ${isOpen ? 'expanded' : ''}" data-iso="${row.iso}" title="Klik untuk melihat detail per jam">
+        <td>
+          <span class="date-cell">
+            ${chevronSvg}
+            <span>${row.tanggalLengkap}</span>
+          </span>
+        </td>
         <td>
           <span class="cond-cell">
-            <span class="cond-icon" style="background:${row.iconBg};color:${row.iconColor}" aria-hidden="true">${row.icon}</span>
+            <span class="cond-icon" style="color:${row.iconColor}" aria-hidden="true">${row.icon}</span>
             <span>${row.kondisi}</span>
           </span>
         </td>
         <td>${formatDesimal(row.minTemp)}° / ${formatDesimal(row.maxTemp)}°C</td>
         <td class="num">${formatDesimal(row.rain)} mm</td>
       </tr>
-    `
-    )
+      ${hourlyHtml}
+    `;
+    })
     .join('');
 }
 
@@ -482,6 +545,7 @@ async function muatDataCuaca() {
     `https://api.open-meteo.com/v1/forecast` +
     `?latitude=${kota.lat}&longitude=${kota.lon}` +
     `&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code` +
+    `&hourly=temperature_2m,precipitation,relative_humidity_2m,weather_code` +
     `&timezone=Asia%2FJakarta&past_days=${pastDays}&forecast_days=1`;
 
   statusText.classList.remove('error');
@@ -493,6 +557,28 @@ async function muatDataCuaca() {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
     const daily = data.daily;
+    const hourly = data.hourly;
+
+    // Kelompokkan data per jam berdasarkan tanggal (YYYY-MM-DD)
+    const hourlyByDate = {};
+    if (hourly && hourly.time) {
+      hourly.time.forEach((isoTime, i) => {
+        const dateKey = isoTime.slice(0, 10);
+        const jam = isoTime.slice(11, 16);
+        const rainMm = hourly.precipitation[i] ?? 0;
+        const hInfo = klasifikasiPerJam(rainMm, hourly.weather_code[i]);
+        if (!hourlyByDate[dateKey]) hourlyByDate[dateKey] = [];
+        hourlyByDate[dateKey].push({
+          jam,
+          temp: hourly.temperature_2m[i],
+          humidity: hourly.relative_humidity_2m[i],
+          rain: rainMm,
+          label: hInfo.label,
+          color: hInfo.color,
+          icon: hInfo.icon
+        });
+      });
+    }
 
     dailyRecords = daily.time.map((tgl, idx) => {
       const rain = daily.precipitation_sum[idx];
@@ -503,14 +589,15 @@ async function muatDataCuaca() {
         kondisi: info.label,
         group: info.group,
         color: info.color,
-        iconBg: info.iconBg,
         iconColor: info.iconColor,
         icon: info.icon,
         minTemp: daily.temperature_2m_min[idx],
         maxTemp: daily.temperature_2m_max[idx],
-        rain
+        rain,
+        hourly: hourlyByDate[tgl] || []
       };
     });
+    expandedDateIso = null;
 
     const startLabel = formatTanggalPendek(daily.time[0]);
     const endLabel = formatTanggalLengkap(daily.time[daily.time.length - 1]);
@@ -566,5 +653,13 @@ filterTabs.forEach((tab) => {
 
 searchInput.addEventListener('input', renderTable);
 refreshBtn.addEventListener('click', muatDataCuaca);
+
+tableBody.addEventListener('click', (e) => {
+  const row = e.target.closest('.day-row');
+  if (!row) return;
+  const iso = row.dataset.iso;
+  expandedDateIso = expandedDateIso === iso ? null : iso;
+  renderTable();
+});
 
 muatDataCuaca();

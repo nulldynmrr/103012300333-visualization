@@ -577,9 +577,8 @@ body {
 }
 
 .cond-icon {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
+  width: 18px;
+  height: 18px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -587,9 +586,115 @@ body {
 }
 
 .cond-icon svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+.day-row {
+  cursor: pointer;
+}
+
+.day-row.expanded {
+  background: var(--surface-subtle);
+}
+
+.date-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.chevron {
+  width: 13px;
+  height: 13px;
+  color: var(--text-light);
+  transition: transform 0.18s ease;
+  flex-shrink: 0;
+}
+
+.day-row.expanded .chevron {
+  transform: rotate(90deg);
+  color: var(--text-main);
+}
+
+.hourly-detail-row td {
+  padding: 0 8px 12px !important;
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--border);
+}
+
+.hourly-detail-row:hover {
+  background: var(--surface-subtle) !important;
+}
+
+.hourly-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.hourly-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.hourly-head strong {
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.hourly-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.hour-item {
+  border: 1px solid #f1f3f5;
+  border-radius: 6px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  background: #fcfcfd;
+}
+
+.hour-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.hour-top svg {
   width: 14px;
   height: 14px;
-  display: block;
+}
+
+.hour-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 520px) {
+  .hourly-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .empty-row {
