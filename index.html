@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MeteoID — Dashboard Cuaca Indonesia</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+  <!-- Chart.js dari CDN — tidak perlu install npm/Node.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Navigation Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+          </svg>
+        </div>
+        <span class="brand-name">MeteoID</span>
+      </div>
+
+      <nav class="city-tabs" aria-label="Pilih Kota">
+        <button type="button" class="city-tab active" data-city="bandung">Bandung</button>
+        <button type="button" class="city-tab" data-city="jakarta">Jakarta</button>
+        <button type="button" class="city-tab" data-city="yogyakarta">Yogyakarta</button>
+        <button type="button" class="city-tab" data-city="surabaya">Surabaya</button>
+        <button type="button" class="city-tab" data-city="denpasar">Denpasar</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <a
+          href="https://open-meteo.com/"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn-outline"
+        >
+          Sumber: Open-Meteo ↗
+        </a>
+        <button type="button" id="refreshBtn" class="btn-solid">Muat Ulang</button>
+      </div>
+    </header>
+
+    <!-- Sub-header Metadata Bar -->
+    <div class="subbar">
+      <div class="subbar-left">
+        <span class="meta-item">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="16" y1="2" x2="16" y2="6"></line>
+            <line x1="8" y1="2" x2="8" y2="6"></line>
+            <line x1="3" y1="10" x2="21" y2="10"></line>
+          </svg>
+          <span id="periodText">Periode: Memuat...</span>
+        </span>
+        <span class="meta-divider"></span>
+        <span id="statusText" class="meta-item">Mengambil data live...</span>
+      </div>
+      <div class="subbar-right">
+        <a
+          id="apiJsonLink"
+          href="https://open-meteo.com/en/docs"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="meta-link"
+        >
+          Verifikasi Data JSON API ↗
+        </a>
+      </div>
+    </div>
+
+    <!-- Main 2-Column Workspace -->
+    <main class="workspace">
+      <!-- Left Column: KPI + Line Chart + Bottom Split (Bar & Pie) -->
+      <div class="col-left">
+        <!-- Section 1: Ringkasan Cuaca -->
+        <section class="panel panel-kpi">
+          <div class="panel-head">
+            <h2 id="overviewTitle">Ringkasan Cuaca — Bandung</h2>
+            <span class="panel-tag">14 Hari</span>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-item">
+              <span class="kpi-label">SUHU TERTINGGI</span>
+              <div class="kpi-value-row">
+                <strong id="kpiMaxTemp" class="kpi-value">--</strong>
+                <span id="kpiMaxDate" class="kpi-sub">--</span>
+              </div>
+              <div class="mini-bars" id="miniBarsTemp" aria-hidden="true"></div>
+            </div>
+
+            <div class="kpi-item">
+              <span class="kpi-label">RATA-RATA SUHU</span>
+              <div class="kpi-value-row">
+                <strong id="kpiAvgTemp" class="kpi-value">--</strong>
+                <span id="kpiMinTemp" class="kpi-sub">Min --</span>
+              </div>
+              <div class="temp-meter" aria-hidden="true">
+                <div class="temp-meter-fill"></div>
+              </div>
+            </div>
+
+            <div class="kpi-item">
+              <span class="kpi-label">TOTAL CURAH HUJAN</span>
+              <div class="kpi-value-row">
+                <strong id="kpiRainTotal" class="kpi-value">--</strong>
+                <span id="kpiRainDays" class="kpi-delta">--</span>
+              </div>
+              <div class="mini-bars mini-bars-rain" id="miniBarsRain" aria-hidden="true"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 2: Line Chart (Tren Suhu) -->
+        <section class="panel panel-main-chart">
+          <div class="panel-head">
+            <h2>Tren Suhu Harian</h2>
+            <span class="panel-unit">Satuan: °C</span>
+          </div>
+          <div class="chart-wrap chart-wrap-line">
+            <canvas id="lineChart"></canvas>
+          </div>
+        </section>
+
+        <!-- Section 3: Bottom 2-Col Split (Bar Chart & Pie Chart) -->
+        <div class="bottom-split">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Curah Hujan Harian</h2>
+              <span class="panel-unit">Satuan: mm</span>
+            </div>
+            <div class="chart-wrap chart-wrap-bar">
+              <canvas id="barChart"></canvas>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Distribusi Kondisi Cuaca</h2>
+              <span class="panel-unit">Kode WMO</span>
+            </div>
+            <div class="chart-wrap chart-wrap-pie">
+              <canvas id="pieChart"></canvas>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- Right Column: Proporsi Hari + Tabel Data Harian -->
+      <aside class="col-right">
+        <section class="panel panel-table-section">
+          <div class="panel-head">
+            <h2>Rincian Cuaca Harian</h2>
+            <span id="tableCountBadge" class="panel-unit">14 hari</span>
+          </div>
+
+          <!-- Summary 3-column metrics + Segmented progress bar -->
+          <div class="summary-strip">
+            <div class="summary-col">
+              <span class="kpi-label">HUJAN / GERIMIS</span>
+              <strong id="sumRainVal" class="summary-val">--</strong>
+              <span id="sumRainPct" class="summary-pct">--</span>
+            </div>
+            <div class="summary-col">
+              <span class="kpi-label">BERAWAN / KABUT</span>
+              <strong id="sumCloudVal" class="summary-val">--</strong>
+              <span id="sumCloudPct" class="summary-pct">--</span>
+            </div>
+            <div class="summary-col">
+              <span class="kpi-label">CERAH</span>
+              <strong id="sumClearVal" class="summary-val">--</strong>
+              <span id="sumClearPct" class="summary-pct">--</span>
+            </div>
+          </div>
+
+          <div class="segmented-bar" aria-label="Proporsi Kondisi Cuaca">
+            <div id="segRain" class="seg seg-rain" style="width: 33%"></div>
+            <div id="segCloud" class="seg seg-cloud" style="width: 33%"></div>
+            <div id="segClear" class="seg seg-clear" style="width: 34%"></div>
+          </div>
+
+          <!-- Filter Tabs & Search -->
+          <div class="table-controls">
+            <div class="filter-tabs" role="tablist" aria-label="Filter Kondisi">
+              <button type="button" class="filter-tab active" data-filter="all">Semua</button>
+              <button type="button" class="filter-tab" data-filter="rain">Hujan</button>
+              <button type="button" class="filter-tab" data-filter="cloud">Berawan</button>
+              <button type="button" class="filter-tab" data-filter="clear">Cerah</button>
+            </div>
+
+            <div class="search-box">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input
+                type="search"
+                id="searchInput"
+                placeholder="Cari tanggal atau kondisi..."
+                aria-label="Cari tanggal atau kondisi cuaca"
+              />
+            </div>
+          </div>
+
+          <!-- Daily Weather Data Table -->
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>Kondisi</th>
+                  <th>Suhu (Min / Maks)</th>
+                  <th class="num">Curah Hujan</th>
+                </tr>
+              </thead>
+              <tbody id="weatherTableBody">
+                <tr>
+                  <td colspan="4" class="empty-row">Memuat data cuaca harian...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Footer Source Attribution -->
+          <div class="table-footer">
+            <span>
+              Data resmi dari
+              <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo API</a>
+              &bull;
+              <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener noreferrer">Dokumentasi</a>
+            </span>
+            <span id="coordText" class="coord-text">-6.92, 107.62</span>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
