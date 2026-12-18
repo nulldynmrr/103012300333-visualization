@@ -46,6 +46,11 @@
     <!-- Sub-header Metadata Bar -->
     <div class="subbar">
       <div class="subbar-left">
+        <div class="period-switch" role="group" aria-label="Rentang Hari">
+          <button type="button" class="period-btn active" data-days="7">7 Hari Terakhir</button>
+          <button type="button" class="period-btn" data-days="14">14 Hari Terakhir</button>
+        </div>
+        <span class="meta-divider"></span>
         <span class="meta-item">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
             stroke-linecap="round" stroke-linejoin="round">
@@ -74,8 +79,8 @@
         <!-- Section 1: Ringkasan Cuaca -->
         <section class="panel panel-kpi">
           <div class="panel-head">
-            <h2 id="overviewTitle">Ringkasan Cuaca Bandung</h2>
-            <span class="panel-tag">14 Hari</span>
+            <h2 id="overviewTitle">Ringkasan Cuaca | Bandung</h2>
+            <span id="overviewTag" class="panel-tag">7 Hari</span>
           </div>
 
           <div class="kpi-row">
@@ -135,8 +140,8 @@
 
           <section class="panel">
             <div class="panel-head">
-              <h2>Distribusi Kondisi Cuaca</h2>
-              <span class="panel-unit">Kode WMO</span>
+              <h2>Intensitas Cuaca (Standar BMKG)</h2>
+              <span class="panel-unit">Berbasis mm/hari</span>
             </div>
             <div class="chart-wrap chart-wrap-pie">
               <canvas id="pieChart"></canvas>
@@ -150,41 +155,41 @@
         <section class="panel panel-table-section">
           <div class="panel-head">
             <h2>Rincian Cuaca Harian</h2>
-            <span id="tableCountBadge" class="panel-unit">14 hari</span>
+            <span id="tableCountBadge" class="panel-unit">7 hari</span>
           </div>
 
           <!-- Summary 3-column metrics + Segmented progress bar -->
           <div class="summary-strip">
             <div class="summary-col">
-              <span class="kpi-label">HUJAN / GERIMIS</span>
-              <strong id="sumRainVal" class="summary-val">--</strong>
-              <span id="sumRainPct" class="summary-pct">--</span>
+              <span class="kpi-label">CERAH / BERAWAN</span>
+              <strong id="sumDryVal" class="summary-val">--</strong>
+              <span id="sumDryPct" class="summary-pct">--</span>
             </div>
             <div class="summary-col">
-              <span class="kpi-label">BERAWAN / KABUT</span>
-              <strong id="sumCloudVal" class="summary-val">--</strong>
-              <span id="sumCloudPct" class="summary-pct">--</span>
+              <span class="kpi-label">HUJAN RINGAN</span>
+              <strong id="sumLightVal" class="summary-val">--</strong>
+              <span id="sumLightPct" class="summary-pct">--</span>
             </div>
             <div class="summary-col">
-              <span class="kpi-label">CERAH</span>
-              <strong id="sumClearVal" class="summary-val">--</strong>
-              <span id="sumClearPct" class="summary-pct">--</span>
+              <span class="kpi-label">SEDANG / LEBAT</span>
+              <strong id="sumHeavyVal" class="summary-val">--</strong>
+              <span id="sumHeavyPct" class="summary-pct">--</span>
             </div>
           </div>
 
-          <div class="segmented-bar" aria-label="Proporsi Kondisi Cuaca">
-            <div id="segRain" class="seg seg-rain" style="width: 33%"></div>
-            <div id="segCloud" class="seg seg-cloud" style="width: 33%"></div>
-            <div id="segClear" class="seg seg-clear" style="width: 34%"></div>
+          <div class="segmented-bar" aria-label="Proporsi Intensitas Cuaca">
+            <div id="segDry" class="seg seg-dry" style="width: 33%"></div>
+            <div id="segLight" class="seg seg-light" style="width: 33%"></div>
+            <div id="segHeavy" class="seg seg-heavy" style="width: 34%"></div>
           </div>
 
           <!-- Filter Tabs & Search -->
           <div class="table-controls">
-            <div class="filter-tabs" role="tablist" aria-label="Filter Kondisi">
+            <div class="filter-tabs" role="tablist" aria-label="Filter Intensitas">
               <button type="button" class="filter-tab active" data-filter="all">Semua</button>
-              <button type="button" class="filter-tab" data-filter="rain">Hujan</button>
-              <button type="button" class="filter-tab" data-filter="cloud">Berawan</button>
-              <button type="button" class="filter-tab" data-filter="clear">Cerah</button>
+              <button type="button" class="filter-tab" data-filter="dry">Cerah/Berawan</button>
+              <button type="button" class="filter-tab" data-filter="light">Ringan</button>
+              <button type="button" class="filter-tab" data-filter="heavy">Sedang/Lebat</button>
             </div>
 
             <div class="search-box">
@@ -204,7 +209,7 @@
               <thead>
                 <tr>
                   <th>Tanggal</th>
-                  <th>Kondisi</th>
+                  <th>Kategori (BMKG)</th>
                   <th>Suhu (Min / Maks)</th>
                   <th class="num">Curah Hujan</th>
                 </tr>
@@ -220,36 +225,36 @@
       </aside>
     </main>
 
-    <!-- Bottom Insight Section (Dinamis dari Data API) -->
-    <section class="insights-section" aria-label="Insight Data Cuaca">
+    <!-- Bottom Insight Section (Analisis Pola Otomatis) -->
+    <section class="insights-section" aria-label="Insight Pola Cuaca">
       <div class="panel-head">
-        <h2 id="insightTitle">Insight Cuaca Bandung</h2>
-        <span class="panel-unit">Dihitung otomatis dari data 14 hari</span>
+        <h2 id="insightTitle">Analisis Pola Cuaca — Bandung</h2>
+        <span id="insightSubtitle" class="panel-unit">Dihitung otomatis dari data 7 hari terakhir</span>
       </div>
 
       <div class="insights-grid">
         <article class="insight-card">
           <div class="insight-head">
             <span class="insight-dot" style="background: #16a34a"></span>
-            <h3>Pola &amp; Rentang Suhu</h3>
+            <h3>Pola &amp; Tren Suhu</h3>
           </div>
-          <p id="insightTemp" class="insight-body">Menganalisis data suhu harian...</p>
+          <p id="insightTemp" class="insight-body">Menganalisis tren suhu harian...</p>
         </article>
 
         <article class="insight-card">
           <div class="insight-head">
             <span class="insight-dot" style="background: #ef4444"></span>
-            <h3>Intensitas Curah Hujan</h3>
+            <h3>Pola Curah Hujan</h3>
           </div>
-          <p id="insightRain" class="insight-body">Menganalisis akumulasi curah hujan...</p>
+          <p id="insightRain" class="insight-body">Menganalisis pola curah hujan...</p>
         </article>
 
         <article class="insight-card">
           <div class="insight-head">
             <span class="insight-dot" style="background: #f59e0b"></span>
-            <h3>Dominasi Kondisi &amp; Rekomendasi</h3>
+            <h3>Kesimpulan &amp; Rekomendasi</h3>
           </div>
-          <p id="insightSummary" class="insight-body">Menyusun ringkasan kondisi cuaca...</p>
+          <p id="insightSummary" class="insight-body">Menyusun kesimpulan pola cuaca...</p>
         </article>
       </div>
     </section>
@@ -261,6 +266,7 @@
         <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo Weather API</a>
         &bull;
         <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener noreferrer">Dokumentasi API</a>
+        &bull; Klasifikasi curah hujan mengacu pada standar BMKG
       </span>
       <span id="coordText" class="coord-text">Koordinat: -6.92, 107.62</span>
     </footer>
