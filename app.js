@@ -92,7 +92,7 @@ function renderKPI(kotaNama, daily) {
   const totalRain = rainArr.reduce((acc, v) => acc + v, 0);
   const rainDays = rainArr.filter((v) => v > 0).length;
 
-  overviewTitle.textContent = `Ringkasan Cuaca — ${kotaNama}`;
+  overviewTitle.textContent = `Ringkasan Cuaca ${kotaNama}`;
   document.getElementById('kpiMaxTemp').textContent = `${formatDesimal(maxTemp)} °C`;
   document.getElementById('kpiMaxDate').textContent = formatTanggalPendek(daily.time[maxIdx]);
   document.getElementById('kpiAvgTemp').textContent = `${formatDesimal(avgTemp)} °C`;
