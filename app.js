@@ -26,6 +26,7 @@ const periodText = document.getElementById('periodText');
 const statusText = document.getElementById('statusText');
 const apiJsonLink = document.getElementById('apiJsonLink');
 const overviewTitle = document.getElementById('overviewTitle');
+const insightTitle = document.getElementById('insightTitle');
 const coordText = document.getElementById('coordText');
 const tableBody = document.getElementById('weatherTableBody');
 const tableCountBadge = document.getElementById('tableCountBadge');
@@ -92,7 +93,7 @@ function renderKPI(kotaNama, daily) {
   const totalRain = rainArr.reduce((acc, v) => acc + v, 0);
   const rainDays = rainArr.filter((v) => v > 0).length;
 
-  overviewTitle.textContent = `Ringkasan Cuaca ${kotaNama}`;
+  overviewTitle.textContent = `Ringkasan Cuaca — ${kotaNama}`;
   document.getElementById('kpiMaxTemp').textContent = `${formatDesimal(maxTemp)} °C`;
   document.getElementById('kpiMaxDate').textContent = formatTanggalPendek(daily.time[maxIdx]);
   document.getElementById('kpiAvgTemp').textContent = `${formatDesimal(avgTemp)} °C`;
@@ -124,6 +125,61 @@ function renderSummaryBar(records) {
   document.getElementById('segRain').style.width = `${rainPct}%`;
   document.getElementById('segCloud').style.width = `${cloudPct}%`;
   document.getElementById('segClear').style.width = `${clearPct}%`;
+}
+
+function renderInsights(kotaNama, daily, records) {
+  const maxArr = daily.temperature_2m_max;
+  const minArr = daily.temperature_2m_min;
+  const rainArr = daily.precipitation_sum;
+
+  const maxTemp = Math.max(...maxArr);
+  const minTemp = Math.min(...minArr);
+  const maxTempDate = formatTanggalPendek(daily.time[maxArr.indexOf(maxTemp)]);
+  const avgRange =
+    maxArr.reduce((acc, v, i) => acc + (v - minArr[i]), 0) / maxArr.length;
+
+  const totalRain = rainArr.reduce((acc, v) => acc + v, 0);
+  const rainDays = rainArr.filter((v) => v > 0).length;
+  const heavyDays = rainArr.filter((v) => v >= 10).length;
+  const peakRain = Math.max(...rainArr);
+  const peakRainDate = formatTanggalPendek(daily.time[rainArr.indexOf(peakRain)]);
+
+  // Hitung kategori dominan
+  const groupCounts = {
+    rain: records.filter((r) => r.group === 'rain').length,
+    cloud: records.filter((r) => r.group === 'cloud').length,
+    clear: records.filter((r) => r.group === 'clear').length
+  };
+  const dominantGroup = Object.entries(groupCounts).sort((a, b) => b[1] - a[1])[0];
+  const domPct = Math.round((dominantGroup[1] / records.length) * 100);
+
+  let domLabel = 'berawan';
+  let rekomendasi = 'Cuaca relatif nyaman untuk aktivitas luar ruangan, namun tetap pantau perubahan langit.';
+  if (dominantGroup[0] === 'rain') {
+    domLabel = 'hujan atau gerimis';
+    rekomendasi = 'Disarankan menyiapkan payung atau jas hujan saat beraktivitas di luar ruangan.';
+  } else if (dominantGroup[0] === 'clear') {
+    domLabel = 'cerah';
+    rekomendasi = 'Cuaca mendukung aktivitas luar ruangan; gunakan pelindung matahari pada siang hari.';
+  }
+
+  insightTitle.textContent = `Insight Cuaca — ${kotaNama}`;
+
+  document.getElementById('insightTemp').textContent =
+    `Suhu harian di ${kotaNama} berada pada rentang ${formatDesimal(minTemp)} °C hingga ${formatDesimal(maxTemp)} °C ` +
+    `dengan rata-rata selisih suhu siang-malam sebesar ${formatDesimal(avgRange)} °C. Puncak suhu tertinggi tercatat pada ${maxTempDate}.`;
+
+  if (rainDays === 0) {
+    document.getElementById('insightRain').textContent =
+      `Tidak ada curah hujan yang tercatat di ${kotaNama} selama periode 14 hari ini (0,0 mm), menunjukkan pola cuaca yang kering.`;
+  } else {
+    document.getElementById('insightRain').textContent =
+      `Tercatat ${rainDays} dari ${rainArr.length} hari mengalami hujan dengan total akumulasi ${formatDesimal(totalRain)} mm ` +
+      `(${heavyDays} hari bercurah hujan ≥ 10 mm). Curah hujan tertinggi terjadi pada ${peakRainDate} sebesar ${formatDesimal(peakRain)} mm.`;
+  }
+
+  document.getElementById('insightSummary').textContent =
+    `Kondisi cuaca selama 14 hari terakhir didominasi cuaca ${domLabel} (${domPct}% dari total hari). ${rekomendasi}`;
 }
 
 function renderTable() {
@@ -386,7 +442,7 @@ async function muatDataCuaca() {
     `https://api.open-meteo.com/v1/forecast` +
     `?latitude=${kota.lat}&longitude=${kota.lon}` +
     `&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code` +
-    `&timezone=Asia%2FJakarta&past_days=7&forecast_days=7`;
+    `&timezone=Asia%2FJakarta&past_days=13&forecast_days=1`;
 
   statusText.classList.remove('error');
   statusText.textContent = `Mengambil data ${kota.nama} dari Open-Meteo...`;
@@ -415,13 +471,14 @@ async function muatDataCuaca() {
     const startLabel = formatTanggalPendek(daily.time[0]);
     const endLabel = formatTanggalLengkap(daily.time[daily.time.length - 1]);
     periodText.textContent = `Periode: ${startLabel} – ${endLabel}`;
-    coordText.textContent = `${kota.lat.toFixed(2)}, ${kota.lon.toFixed(2)}`;
+    coordText.textContent = `Koordinat: ${kota.lat.toFixed(2)}, ${kota.lon.toFixed(2)}`;
     apiJsonLink.href = url;
 
     renderKPI(kota.nama, daily);
     renderSummaryBar(dailyRecords);
     renderCharts(kota.nama, daily);
     renderTable();
+    renderInsights(kota.nama, daily, dailyRecords);
 
     const jam = new Date().toLocaleTimeString('id-ID', {
       hour: '2-digit',
